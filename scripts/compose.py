@@ -1,5 +1,6 @@
-"""Lay out verified campus artwork. No network, image generation or OS changes."""
+"""Compose a campus or city linework wallpaper locally."""
 import argparse
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -70,15 +71,17 @@ def bold_font(path):
 
 
 def background(scene,sky,a):
-    if not a.abbr:
+    city = a.city_en is not None
+    title = unicodedata.normalize("NFC", a.city_en.strip().upper()) if city else a.abbr
+    if not title:
         return scene.convert("RGB")
-    if len(a.abbr)>32:
+    if not city and len(title)>32:
         raise ValueError("Provide a verified short form, or omit --abbr")
     # Render the lettering on an intermediate canvas, preserving character proportions.
     mw,mh = 1600,900
     glyphs=[]
     font=bold_font(a.font)
-    for ch in a.abbr:
+    for ch in title:
         if ch.isspace():
             glyphs.append(None)
             continue
@@ -94,22 +97,22 @@ def background(scene,sky,a):
     widths=[b[2]-b[0] if b else cap*.37 for b in glyphs]
     n=len(glyphs)-1
     span=mw*a.abbr_width
-    k=min(mh*.397/cap,span/(sum(widths)+n*cap*.025))
-    space=min(cap*k*.30,max(0,(span-sum(widths)*k)/max(1,n)))
+    k=min(mh*(.235 if city else .397)/cap,span/(sum(widths)+n*cap*.025))
+    space=min(cap*k*(.72 if city else .30),max(0,(span-sum(widths)*k)/max(1,n)))
     x=(mw-(sum(widths)*k+space*n))/2
     y=mh*a.abbr_top
     if y+cap*k+15>=mh:
         raise ValueError("Abbreviation would be clipped vertically")
     mask=Image.new("L",(mw,mh))
-    for ch,b,width in zip(a.abbr,glyphs,widths):
+    for ch,b,width in zip(title,glyphs,widths):
         if b:
             t=Image.new("L",(b[2]-b[0],b[3]-b[1]))
             ImageDraw.Draw(t).text((-b[0],-b[1]),ch,font=font,fill=255)
             glyph=t.resize((max(1,round(width*k)),max(1,round(t.height*k))),LZ)
             mask.paste(glyph,(round(x),round(y+(b[1]-low)*k)))
         x+=width*k+space
-    r1=np.asarray(mask.filter(ImageFilter.GaussianBlur(3.2)),dtype=np.float32)
-    r2=np.asarray(mask.filter(ImageFilter.GaussianBlur(6.5)),dtype=np.float32)
+    r1=np.asarray(mask.filter(ImageFilter.GaussianBlur(1.7 if city else 3.2)),dtype=np.float32)
+    r2=np.asarray(mask.filter(ImageFilter.GaussianBlur(3.8 if city else 6.5)),dtype=np.float32)
     yy,xx=np.ogrid[:mh,:mw]
     d=np.clip((yy-y)/max(cap*k,1),0,1)
     quiet=1-.44*np.exp(-.5*(((xx/mw-.5)/.115)**2+((yy/mh-.46)/.105)**2))
@@ -133,8 +136,15 @@ def place(out,img,box,top,sky):
 
 
 def run(a):
-    if bool(a.identity)==bool(a.crest) or bool(a.crest)!=bool(a.names):
+    city = a.city_en is not None
+    if city and (not a.city_en.strip() or a.abbr or a.identity or a.crest or a.names or a.school or a.campus):
+        raise ValueError("For a city, supply its full English name with --city-en and omit campus identity and abbreviation options")
+    if not city and (bool(a.identity)==bool(a.crest) or bool(a.crest)!=bool(a.names)):
         raise ValueError("Use either --identity, or both --crest and --names")
+    if a.abbr_top is None:
+        a.abbr_top = .135 if city else .168
+    if a.strength is None:
+        a.strength = .17 if city else .153
     if not (.1<=a.brand_width<=.55 and 0<=a.brand_y<=.82 and .06<=a.crest_height<=.35
             and .2<=a.abbr_width<=.97 and 0<=a.abbr_top<=.65 and 0<=a.strength<=.60):
         raise ValueError("Layout parameter is outside the supported range")
@@ -153,7 +163,7 @@ def run(a):
     out=background(scene,sky,a)
     if a.identity:
         place(out,verified_mark(a.identity),(W*a.brand_width,H*.32),H*a.brand_y,sky)
-    else:
+    elif a.crest:
         bottom=place(out,verified_mark(a.crest),(W*.20,H*a.crest_height),H*a.brand_y,sky)
         place(out,verified_mark(a.names),(W*a.brand_width,H*.16),bottom+H*.021,sky)
     channel=Image.fromarray(np.asarray(out).min(axis=2))
@@ -162,6 +172,8 @@ def run(a):
         raise ValueError("Empty result")
     outdir.mkdir(parents=True,exist_ok=True)
     meta=PngImagePlugin.PngInfo()
+    if city:
+        meta.add_itxt("City",a.city_en.strip())
     if a.school:
         meta.add_itxt("School",a.school)
     if a.campus:
@@ -176,6 +188,7 @@ def run(a):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--scene",required=True,help="16:9 unlettered black line panorama on white")
+    ap.add_argument("--city-en",help="City mode: full verified English city name, e.g. 'New York City'. No crest required.")
     ap.add_argument("--identity",help="Transparent official crest + bilingual name PNG, original layout")
     ap.add_argument("--crest",help="Transparent crest PNG when separate placement is permitted")
     ap.add_argument("--names",help="Transparent bilingual name block PNG paired with --crest")
@@ -189,8 +202,8 @@ def main():
     ap.add_argument("--brand-y",type=float,default=.265,help="Top of the brand as a fraction of height")
     ap.add_argument("--crest-height",type=float,default=.147,help="Separate crest height cap")
     ap.add_argument("--abbr-width",type=float,default=.888,help="Maximum abbreviation width fraction")
-    ap.add_argument("--abbr-top",type=float,default=.168,help="Abbreviation top as a fraction of height")
-    ap.add_argument("--strength",type=float,default=.153,help="Maximum distant ink opacity")
+    ap.add_argument("--abbr-top",type=float,help="Backdrop text top as a fraction of height (city .135, campus .168)")
+    ap.add_argument("--strength",type=float,help="Maximum distant ink opacity (city .17, campus .153)")
     try:
         run(ap.parse_args())
     except (ValueError,OSError) as e:

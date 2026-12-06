@@ -1,4 +1,4 @@
 interface:
-  display_name: "校园线稿壁纸"
-  short_description: "用真实校园地标和官方标识制作白底黑线 4K 壁纸"
-  default_prompt: "请用 $campus-linework 为我指定的学校和校区生成白底建筑线稿壁纸。"
+  display_name: "城市与校园线稿壁纸"
+  short_description: "用真实地标制作城市或校园壁纸，支持完整英文城名和 4K 导出"
+  default_prompt: "请用 $campus-linework 为我指定的城市或大学校园制作白底黑线地标壁纸。"

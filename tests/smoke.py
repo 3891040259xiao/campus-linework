@@ -31,7 +31,29 @@ def main():
             assert im.size == (1440, 810)
         second = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
         assert second.returncode != 0 and "never replaced" in second.stderr
-    print("OK: 4K dimensions, preview, pixel-exact trim, and overwrite protection")
+        # A controlled skyline exposes clipping and lettering leaking into buildings.
+        strip = np.full((450,800), 255, dtype="uint8")
+        strip[240, :] = 0
+        strip[80:240, 435] = 0
+        Image.fromarray(strip).save(out / "city-scene.png")
+        sky = np.full_like(strip,255)
+        sky[240:, :] = 0
+        sky[80:,400:470] = 0
+        Image.fromarray(sky).save(out / "sky.png")
+        city = [sys.executable, "scripts/compose.py", "--scene", str(out/"city-scene.png"),
+                "--sky", str(out/"sky.png"), "--city-en", "San Cristóbal de las Casas",
+                "--out", str(out/"city")]
+        subprocess.run(city, cwd=root, check=True)
+        with Image.open(out/"city"/"wallpaper-4k.png") as im:
+            assert im.info["City"] == "San Cristóbal de las Casas" and im.size == (3840,2160)
+            gray = np.asarray(im.getchannel("R"))
+            text = (gray[:380] < 252).any(axis=0)
+            left,right = np.flatnonzero(text)[[0,-1]]
+            assert 60 < left < 450 and 3390 < right < 3780
+            assert gray[430:730,1950:2040].min() == 255
+        before = subprocess.run(city + ["--abbr", "SCLC"], cwd=root, capture_output=True)
+        assert before.returncode != 0 and b"full English name" in before.stderr
+    print("OK: campus and city, 4K, exact trim, margins, protected skyline and overwrite guard")
 
 
 if __name__ == "__main__":
