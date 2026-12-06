@@ -1,0 +1,4 @@
+interface:
+  display_name: "校园线稿壁纸"
+  short_description: "用真实校园地标和官方标识制作白底黑线 4K 壁纸"
+  default_prompt: "请用 $campus-linework 为我指定的学校和校区生成白底建筑线稿壁纸。"

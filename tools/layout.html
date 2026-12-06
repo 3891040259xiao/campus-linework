@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>校园壁纸排版</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f4;color:#193332;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1460px;margin:auto;padding:24px clamp(12px,3vw,50px)}header{margin-bottom:20px}h1{font-size:30px;margin:0}header p{margin:5px 0;color:#486360}.layout{display:grid;grid-template-columns:minmax(245px,320px) 1fr;gap:20px}section,aside{background:white;border:1px solid #d6e1de;border-radius:12px;padding:18px;min-width:0}label{display:block;font-weight:650;margin:3px 0 14px}input{width:100%;font:inherit;display:block;margin-top:4px}input[type=text]{padding:8px;border:1px solid #bccdca;border-radius:5px}input[type=range]{accent-color:#17605a}small{color:#55706c;font-weight:400}button{background:#195a55;color:white;padding:10px 14px;border:0;border-radius:6px;margin:8px 5px 0 0;font:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:default}button+button{background:#edf4f2;color:#174941}canvas{display:block;width:100%;height:auto;border:1px solid #dce3e1}#msg{color:#385652;margin-top:12px;min-height:2em}.empty{margin:0 0 10px;color:#627775}.hide{display:none}input[type=file]{font-size:13px}output{float:right;font-weight:500}@media(max-width:800px){.layout{grid-template-columns:1fr}}
+</style><main><header><h1>校园壁纸排版</h1><p>用 AI 画建筑，用学校的官方原图定稿。所选图片只在当前浏览器中处理。</p></header>
+<div class="layout"><aside>
+<label>1　无字校园线稿<input id="scene" type="file" accept="image/*"><small>选择接近 16∶9 的白底黑色线稿。</small></label>
+<label>2　校徽与中英文校名<input id="brand" type="file" accept="image/png"><small>选择四周透明、已裁去多余空白的官方组合 PNG。</small></label>
+<label>3　英文缩写<input id="abbr" type="text" maxlength="24" placeholder="输入新学校的缩写，可留空" autocomplete="off"></label>
+<label>天空蒙版（可选）<input id="sky" type="file" accept="image/png"><small>与线稿同尺寸，白色显示缩写，黑色保护建筑及树冠。未选择时自动估计。</small></label>
+<label>缩写深浅<output id="io"></output><input id="ink" type="range" min="0" max="35" value="15"></label>
+<label>缩写顶部位置<output id="yo"></output><input id="ay" type="range" min="6" max="35" value="17"></label>
+<label>中央标识顶部位置<output id="zo"></output><input id="by" type="range" min="8" max="60" value="25"></label>
+<label>中央标识宽度上限<output id="wo"></output><input id="bw" type="range" min="12" max="42" value="25"></label>
+</aside><section><p class="empty" id="hint">先选择线稿，再核对中央标识和建筑的间距。</p>
+<canvas id="preview" width="1280" height="720" aria-label="壁纸预览"></canvas>
+<button id="full" disabled>下载 4K PNG</button><button id="trim" disabled>下载去白边 PNG</button><p id="msg" role="status"></p>
+</section></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), S={scene:null,brand:null,sky:null}, version={scene:0,brand:0,sky:0};
+const labels={ink:'io',ay:'yo',by:'zo',bw:'wo'};
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function ctx(c){return c.getContext('2d',{willReadFrequently:true})}
+function get(id){return Number($(id).value)/100}
+function msg(t){$('msg').textContent=t}
+function fit(c,img,x,y,w,h){const s=Math.min(w/img.width,h/img.height),dw=img.width*s,dh=img.height*s;c.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh)}
+function fog(w,h){
+ const m=canvas(w,h),g=ctx(m),t=$('abbr').value.trim();if(!t)return null;
+ const chars=Array.from(t);g.font='bold 100px Arial, sans-serif';
+ const cap=g.measureText('H').actualBoundingBoxAscent||70;
+ const lengths=chars.map(c=>g.measureText(c).width),sum=lengths.reduce((a,b)=>a+b,0);
+ const s=Math.min(.395*h/cap,.885*w/(sum+2*Math.max(0,chars.length-1)));
+ const gap=Math.min(cap*s*.30,Math.max(0,(.885*w-sum*s)/Math.max(1,chars.length-1)));
+ let x=(w-(sum*s+gap*(chars.length-1)))/2;
+ const top=h*get('ay'),bottom=top+cap*s,gradient=g.createLinearGradient(0,top,0,bottom);
+ gradient.addColorStop(0,'rgba(0,0,0,'+get('ink')+')');gradient.addColorStop(1,'rgba(0,0,0,'+get('ink')*.54+')');
+ g.font='bold '+(100*s)+'px Arial, sans-serif';g.fillStyle=gradient;g.filter='blur('+Math.max(1.1,w*.0028)+'px)';
+ chars.forEach((c,i)=>{g.fillText(c,x,bottom);x+=lengths[i]*s+gap});return g.getImageData(0,0,w,h).data
+}
+function render(w,h,trim){
+ const c=canvas(w,h),g=ctx(c);g.fillStyle='white';g.fillRect(0,0,w,h);if(!S.scene)return c;
+ g.imageSmoothingQuality='high';fit(g,S.scene,0,0,w,h);
+ const f=fog(w,h),im=g.getImageData(0,0,w,h),p=im.data,horizon=new Int32Array(w).fill(h);
+ for(let i=0,j=0;i<p.length;i+=4,j++){const l=Math.round(.2126*p[i]+.7152*p[i+1]+.0722*p[i+2]);const v=Math.max(0,Math.min(255,Math.round((l-4)*255/241)));p[i]=p[i+1]=p[i+2]=v;
+  if(v<182&&horizon[j%w]===h)horizon[j%w]=Math.floor(j/w)}
+ if(f&&S.sky){const mg=ctx(canvas(w,h));mg.fillStyle='white';mg.fillRect(0,0,w,h);fit(mg,S.sky,0,0,w,h);const mp=mg.getImageData(0,0,w,h).data;
+  for(let i=0;i<p.length;i+=4){if(p[i]<246||!f[i+3])continue;const v=Math.max(0,p[i]-Math.round(f[i+3]*mp[i]/255));p[i]=p[i+1]=p[i+2]=v}
+ }else if(f){let left=0,right=w-1;while(left<w&&horizon[left]>h*.88)left++;while(right>=0&&horizon[right]>h*.88)right--;
+  if(left<=right){for(let x=0;x<left;x++)horizon[x]=Math.min(horizon[x],horizon[left]+.33*(left-x));for(let x=right+1;x<w;x++)horizon[x]=Math.min(horizon[x],horizon[right]+.33*(x-right))}
+  for(let x=0;x<w;x++)for(let y=0;y<horizon[x]-1;y++){const i=(y*w+x)*4;if(p[i]<246||!f[i+3])continue;const v=Math.max(0,p[i]-f[i+3]);p[i]=p[i+1]=p[i+2]=v}}
+ g.putImageData(im,0,0);
+ if(S.brand){const s=Math.min(w*get('bw')/S.brand.width,h*.34/S.brand.height),dw=S.brand.width*s,dh=S.brand.height*s;g.drawImage(S.brand,(w-dw)/2,h*get('by'),dw,dh)}
+ if(!trim)return c;
+ const q=g.getImageData(0,0,w,h).data;let l=w,r=-1,t=h,b=-1;
+ for(let y=0;y<h;y++)for(let x=0,i=y*w*4;x<w;x++,i+=4)if(Math.min(q[i],q[i+1],q[i+2])<253){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y}
+ if(r<l)throw Error('没有找到可以裁切的图像内容。');
+ const out=canvas(r-l+1,b-t+1);ctx(out).drawImage(c,l,t,out.width,out.height,0,0,out.width,out.height);return out
+}
+let tick=0,busy=false;
+function buttons(){for(const id of ['full','trim'])$(id).disabled=busy||!S.scene||!S.brand}
+function preview(){Object.entries(labels).forEach(([k,v])=>$(v).value=$(k).value+'%');cancelAnimationFrame(tick);tick=requestAnimationFrame(()=>{
+ try{const c=render(1280,720,false);ctx($('preview')).drawImage(c,0,0);buttons()}catch(e){msg('预览失败。'+e.message)}})}
+for(const id of ['scene','brand','sky'])$(id).onchange=async ev=>{
+ if(id==='scene'){version.sky++;S.sky=null;$('sky').value=''}
+ const n=++version[id],file=ev.target.files[0];S[id]=null;buttons();preview();if(!file)return;
+ const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(n!==version[id])return;
+  if(id==='scene'&&Math.abs((img.width/img.height)/(16/9)-1)>.09)throw Error('线稿比例偏离 16∶9，请使用横屏无字原图。');
+  if(id==='sky'&&(!S.scene||img.width!==S.scene.width||img.height!==S.scene.height))throw Error('请先选择线稿，并使用与线稿同尺寸的黑白蒙版。');
+  if(id==='brand'){
+   const test=canvas(128,128),g=ctx(test);g.drawImage(img,0,0,128,128);const p=g.getImageData(0,0,128,128).data;let empty=false,visible=false;
+   for(let i=3;i<p.length;i+=4){if(p[i]<245)empty=true;if(p[i]>128)visible=true}if(!empty||!visible)throw Error('请选择背景透明且包含实际图形的标识 PNG。')}
+  S[id]=img;msg(S.scene&&S.brand?'请核对校名、缩写和地标，再下载。':'可继续添加另一份素材。')
+ }catch(e){if(n===version[id])msg('无法使用图片。'+e.message)}finally{URL.revokeObjectURL(url);preview()}};
+for(const id of ['abbr','ink','ay','by','bw'])$(id).oninput=preview;
+for(const id of ['full','trim'])$(id).onclick=async()=>{if(busy||!S.scene||!S.brand)return;busy=true;buttons();msg('正在导出…');
+ try{await new Promise(r=>setTimeout(r,25));const c=render(3840,2160,id==='trim');const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('浏览器没有生成 PNG');
+ const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='校园壁纸-'+(id==='trim'?'去白边-':'')+c.width+'x'+c.height+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);msg('已生成 '+c.width+' × '+c.height+' PNG。')
+ }catch(e){msg('导出失败。'+e.message)}finally{busy=false;buttons()}};
+preview();
+</script></html>
