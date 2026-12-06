@@ -2,11 +2,13 @@
 
 用黑白线条画出一座城、一所学校里最熟悉的风景。选一座城市，英文城名会隐入天际线；选一所学校，中央保留校徽和中英文校名。
 
+[给 AI 的技能入口](https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main)使用仓库 ID，仓库改名后也能使用。如果打开后看到文件信息，让 AI 跟随其中的 `download_url` 读取技能正文即可。
+
 ## 为自己的城市生成壁纸
 
 把下面这段发给能读链接、能生图的 AI，只换城市和国家或地区即可。
 
-> 请读取 https://raw.githubusercontent.com/3891040259xiao/campus-linework/main/SKILL.md ，为【城市、国家或地区】生成一张 16∶9 白底黑线壁纸。优先最典型的建筑和景点，让主景轮廓分开，适当留白。背景大字请用这座城市的完整英文名，淡灰色，藏在建筑后面。请直接出图，并在图外列出画中的地标和参考来源。
+> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【城市、国家或地区】生成一张 16∶9 白底黑线壁纸。优先最典型的建筑和景点，让主景轮廓分开，适当留白。背景大字请用这座城市的完整英文名，淡灰色，藏在建筑后面。请直接出图，并在图外列出画中的地标和参考来源。
 
 ![巴黎黑白线稿壁纸，PARIS 位于铁塔和圣母院后的天空中](examples/paris-preview.jpg)
 
@@ -32,7 +34,7 @@ python scripts/compose.py --scene examples/paris-scene.jpg --city-en "Paris" --o
 
 复制下面一段，只替换学校和校区。在支持读取链接和生成图片的 AI 中开启新对话，直接发送即可。
 
-> 请读取 https://raw.githubusercontent.com/3891040259xiao/campus-linework/main/SKILL.md ，按里面的步骤为【学校全称】的【校区名称】生成一张 16∶9 校园壁纸。从该校官网或我上传的照片中核实三至五处地标，用黑白线稿绘制，保留中央官方彩色校徽与中英文校名，让浅灰大缩写退到建筑后方。请直接出图，并在图外列出地标名称和参考来源。
+> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【学校全称】的【校区名称】生成一张 16∶9 校园壁纸。从该校官网或我上传的照片中核实三至五处地标，用黑白线稿绘制，保留中央官方彩色校徽与中英文校名，让浅灰大缩写退到建筑后方。请直接出图，并在图外列出地标名称和参考来源。
 
 不用安装插件，也不用训练模型。这条指令让 AI 在当前对话中按照仓库的说明工作。没有公开链接时，也可以把解压后的 `SKILL.md` 和示例预览图直接上传给 AI。
 
