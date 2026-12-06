@@ -1,4 +1,4 @@
 interface:
-  display_name: "一城一校"
-  short_description: "用真实地标制作城市或校园壁纸，支持完整英文城名和 4K 导出"
-  default_prompt: "请用 $campus-linework 为我指定的城市或大学校园制作白底黑线地标壁纸。"
+  display_name: "一城一校 · City & Campus Linework"
+  short_description: "用真实地标绘制城市或校园壁纸，中央搭配中文毛笔与英文飘逸手写题字"
+  default_prompt: "请用 $campus-linework 为指定城市或大学校区生成白底黑线地标壁纸，在中央题写中文毛笔字和英文飘逸手写字。"

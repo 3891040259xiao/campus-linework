@@ -133,6 +133,8 @@ def place(out,img,box,top,sky):
     if a.any() and np.mean(under[a])>.08:
         raise ValueError("Identity intersects the foreground; move --brand-y or prepare a larger central opening")
     out.paste(mark,(x,y),mark.getchannel("A"))
+    pad=round(.012*H)
+    sky[max(0,y-pad):min(H,y+mark.height+pad),max(0,x-pad):min(W,x+mark.width+pad)]=0
     return y+mark.height
 
 
@@ -160,15 +162,14 @@ def run(a):
     scene=contain(raw.convert("L").point(lut),(W,H),255)
     if scene.getextrema()[0]>150:
         raise ValueError("No substantial dark line artwork found")
-    sky=sky_mask(scene,a.sky,raw.size)
+    sky=sky_mask(scene,a.sky,raw.size).copy()
     out=background(scene,sky,a)
-    if city:
-        city_lettering.apply(out,sky,a)
     if a.identity:
         place(out,verified_mark(a.identity),(W*a.brand_width,H*.32),H*a.brand_y,sky)
     elif a.crest:
         bottom=place(out,verified_mark(a.crest),(W*.20,H*a.crest_height),H*a.brand_y,sky)
         place(out,verified_mark(a.names),(W*a.brand_width,H*.16),bottom+H*.021,sky)
+    city_lettering.apply(out,sky,a)
     channel=Image.fromarray(np.asarray(out).min(axis=2))
     bbox=channel.point(lambda v:255 if v<253 else 0).getbbox()
     if bbox is None:
@@ -193,7 +194,7 @@ def main():
     ap.add_argument("--scene",required=True,help="16:9 unlettered black line panorama on white")
     ap.add_argument("--city-en",help="City mode: full verified English city name, e.g. 'New York City'. No crest required.")
     ap.add_argument("--city-zh",help="Verified Chinese city name for the central brush lettering.")
-    ap.add_argument("--city-signature",choices=["both","en","zh","off"],default="both",help="Central signature. Without Chinese input the default uses English only.")
+    ap.add_argument("--signature","--city-signature",dest="city_signature",choices=["both","en","zh","off"],default="both",help="Central art lettering for either mode. Bilingual by default. Only disable or change language on explicit request.")
     ap.add_argument("--city-palette",choices=city_lettering.PALETTES,default="ink")
     ap.add_argument("--script-font",help="Optional handwriting TTF/OTF in place of the bundled Allura.")
     ap.add_argument("--brush-font",help="Optional Chinese calligraphy TTF/OTF/TTC with complete glyphs.")
@@ -203,11 +204,12 @@ def main():
     ap.add_argument("--abbr",default="",help="Verified short form; omit when unavailable")
     ap.add_argument("--out",required=True,help="Fresh output directory")
     ap.add_argument("--school",help="Verified school name for PNG metadata")
+    ap.add_argument("--school-en",help="Verified English university name for central script lettering")
     ap.add_argument("--campus",help="Verified campus name for PNG metadata")
     ap.add_argument("--font",help="Bold TTF/OTF for distant lettering")
     ap.add_argument("--sky",help="Optional source-size mask, white = sky, black = protect")
     ap.add_argument("--brand-width",type=float,default=.24,help="Width cap as a fraction of the 4K canvas")
-    ap.add_argument("--brand-y",type=float,default=.265,help="Top of the brand as a fraction of height")
+    ap.add_argument("--brand-y",type=float,default=.135,help="Top of the official brand above the central artwork")
     ap.add_argument("--crest-height",type=float,default=.147,help="Separate crest height cap")
     ap.add_argument("--abbr-width",type=float,default=.888,help="Maximum abbreviation width fraction")
     ap.add_argument("--abbr-top",type=float,help="Backdrop text top as a fraction of height (city .135, campus .168)")

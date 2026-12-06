@@ -11,7 +11,7 @@ PALETTES={"ink":("#292B30","#292B30"),"indigo":("#25496A","#25496A"),
 
 def lettering_font(text, override, zh):
     win=Path(os.environ.get("WINDIR","C:/Windows"))/"Fonts"
-    default=([win/"STXINGKA.TTF",win/"simkai.ttf","/System/Library/Fonts/Supplemental/Kaiti.ttc",
+    default=([Path(__file__).resolve().parents[1]/"assets/MaShanZheng-Regular.ttf",win/"STXINGKA.TTF",win/"simkai.ttf","/System/Library/Fonts/Supplemental/Kaiti.ttc",
               "/usr/share/fonts/truetype/arphic/ukai.ttc"] if zh else
              [Path(__file__).resolve().parents[1]/"assets/Allura-Regular.ttf",win/"FREESCPT.TTF"])
     for path in ([override] if override else default):
@@ -33,15 +33,17 @@ def glyphs(text,font,color,max_w,max_h):
 def apply(out,sky,a):
     mode=a.city_signature
     if mode=="off": return
-    zh=(a.city_zh or "").strip()
-    if mode=="zh" and not zh: raise ValueError("--city-signature zh requires --city-zh")
+    city=a.city_en is not None
+    zh=((a.city_zh if city else a.school) or "").strip()
+    name=((a.city_en if city else a.school_en) or "").strip()
+    if mode in ("both","zh") and not zh: raise ValueError("Supply the verified Chinese name, or explicitly select English-only lettering.")
+    if mode in ("both","en") and not name: raise ValueError("Supply the verified English name for the handwritten title.")
     en,cn=PALETTES[a.city_palette]; w,h=out.size
     lines=[]
     if zh and mode in ("both","zh"):
         lines.append(glyphs(zh,lettering_font(zh,a.brush_font,True),cn,w*.316,h*(.102 if mode=="both" else .275)))
     if mode in ("both","en"):
-        t=a.city_en.strip()
-        lines.append(glyphs(t,lettering_font(t,a.script_font,False),en,w*.318,h*(.187 if lines else .278)))
+        lines.append(glyphs(name,lettering_font(name,a.script_font,False),en,w*.318,h*(.187 if lines else .278)))
     gap=round(h*.007); W=max(i.width for i in lines); H=sum(i.height for i in lines)+gap*(len(lines)-1)
     signature=Image.new("RGBA",(W,H)); y=0
     for im in lines:
@@ -55,10 +57,8 @@ def apply(out,sky,a):
         (1,(.660,.650,.640,.628),(.5,)),(.96,(.660,.650,.640,.628),(.5,)),
         (.91,(.660,.650,.640,.628),(.5,)),
     ]
-    for size in (.84,.73,.62,.51,.42):
-        attempts.append((size,(.66,.625,.59,.55,.51,.47,.43,.39),(.5,.47,.53,.43,.57)))
-    for size in (.62,.51,.42):
-        attempts.append((size,(.36,.33,.30),(.5,.47,.53,.43,.57)))
+    for size in (.88,.82,.76,.70):
+        attempts.append((size,(.66,.64,.62,.60,.58,.56,.54),(.5,.485,.515,.47,.53)))
     for size,bottoms,centres in attempts:
         im=signature.resize((max(1,round(W*size)),max(1,round(H*size))),Image.Resampling.LANCZOS)
         best=None
@@ -74,5 +74,4 @@ def apply(out,sky,a):
                 if best is None or score<best[0]:best=(score,x,y)
         if best is not None:
             out.paste(im,best[1:],im.getchannel("A"));return
-    print("City signature omitted: no safe space. The original landmarks were preserved.",file=sys.stderr)
-    return False
+    raise ValueError("No safe central lettering space. Recompose the scene around the landmark silhouettes or supply an accurate sky mask. No unsigned wallpaper was exported.")

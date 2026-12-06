@@ -1,88 +1,48 @@
-"""Render the bundled example, verify tight cropping, and guard against overwrites."""
-import subprocess
-import sys
-import tempfile
+"""Self-contained assets: test central bilingual lettering and landmark protection."""
 from pathlib import Path
-
+import tempfile,sys,subprocess
 import numpy as np
-from PIL import Image
+from PIL import Image,ImageDraw
 
-
+ROOT=Path(__file__).resolve().parents[1]
+def render(folder,argv,ok=True):
+    r=subprocess.run([sys.executable,str(ROOT/'scripts/compose.py'),*map(str,argv),'--out',str(folder)],capture_output=True,text=True)
+    assert (r.returncode==0)==ok,(r.returncode,r.stderr)
+    if ok:
+        with Image.open(folder/'wallpaper-4k.png') as im:
+            assert im.size==(3840,2160)
+            return np.asarray(im.convert('RGB'))
+    return r.stderr
 def main():
-    root = Path(__file__).resolve().parents[1]
-    with tempfile.TemporaryDirectory() as tmp:
-        cmd = [
-            sys.executable, "scripts/compose.py", "--scene", "examples/scene.jpg",
-            "--identity", "examples/demo-identity.png", "--sky", "examples/sky.png",
-            "--abbr", "EXU", "--brand-width", ".27", "--out", tmp,
-        ]
-        subprocess.run(cmd, cwd=root, check=True)
-        out = Path(tmp)
-        with Image.open(out / "wallpaper-4k.png") as im:
-            assert im.size == (3840, 2160)
-            full = np.asarray(im.convert("RGB"))
-        with Image.open(out / "wallpaper-trim.png") as im:
-            trim = np.asarray(im.convert("RGB"))
-        mask = full.min(axis=2) < 253
-        rows = np.where(mask.any(axis=1))[0]
-        cols = np.where(mask.any(axis=0))[0]
-        assert np.array_equal(trim, full[rows[0]:rows[-1]+1, cols[0]:cols[-1]+1])
-        with Image.open(out / "preview.png") as im:
-            assert im.size == (1440, 810)
-        second = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
-        assert second.returncode != 0 and "never replaced" in second.stderr
-        # A controlled skyline exposes clipping and lettering leaking into buildings.
-        strip = np.full((450,800), 255, dtype="uint8")
-        strip[240, :] = 0
-        strip[80:240, 435] = 0
-        Image.fromarray(strip).save(out / "city-scene.png")
-        sky = np.full_like(strip,255)
-        sky[240:, :] = 0
-        sky[80:,400:470] = 0
-        Image.fromarray(sky).save(out / "sky.png")
-        city = [sys.executable, "scripts/compose.py", "--scene", str(out/"city-scene.png"),
-                "--sky", str(out/"sky.png"), "--city-en", "San Cristóbal de las Casas", "--city-signature","off",
-                "--out", str(out/"city")]
-        subprocess.run(city, cwd=root, check=True)
-        with Image.open(out/"city"/"wallpaper-4k.png") as im:
-            assert im.info["City"] == "San Cristóbal de las Casas" and im.size == (3840,2160)
-            gray = np.asarray(im.getchannel("R"))
-            text = (gray[:380] < 252).any(axis=0)
-            left,right = np.flatnonzero(text)[[0,-1]]
-            assert 60 < left < 450 and 3390 < right < 3780
-            assert gray[430:730,1950:2040].min() == 255
-        before = subprocess.run(city + ["--abbr", "SCLC"], cwd=root, capture_output=True)
-        assert before.returncode != 0 and b"full English name" in before.stderr
-        art=out/"signature"
-        subprocess.run([sys.executable,"scripts/compose.py","--scene","examples/paris-scene.jpg",
-                        "--city-en","Paris","--city-palette","indigo","--out",str(art)],cwd=root,check=True)
-        with Image.open(art/"wallpaper-4k.png") as im:
-            pix=np.asarray(im).astype("int16"); ys,xs=np.where(pix.max(2)-pix.min(2)>28)
-            assert abs((xs.min()+xs.max())/2/3840-.5)<.015
-            assert .62 < ys.max()/2160 < .67 and .27 < (xs.max()-xs.min())/3840 < .3334
-        # A city with a real skyline must keep both towers, Fuji and the foreground intact.
-        base = [sys.executable,"scripts/compose.py","--scene","examples/tokyo-scene.jpg",
-                "--city-en","Tokyo","--city-palette","indigo","--strength",".115"]
-        for mode in ("en","off"):
-            subprocess.run(base+["--city-signature",mode,"--out",str(out/mode)],cwd=root,check=True)
-        with Image.open(out/"en"/"wallpaper-4k.png") as ink, Image.open(out/"off"/"wallpaper-4k.png") as plain:
-            changed=np.any(np.asarray(ink)!=np.asarray(plain),axis=2)
-            assert changed.sum()>1000
-            assert not changed[:, :int(.20*3840)].any()  # Tokyo Tower and gate
-            assert not changed[int(.49*2160):int(.63*2160),int(.20*3840):int(.39*3840)].any()  # Fuji
-            assert not changed[:, int(.72*3840):].any()  # Skytree and bridge
-            assert not changed[int(.52*2160):].any()  # skyline, station, gate, waterfront
-        # Even if the whole canvas is protected, no signature may erase or overprint it.
-        with Image.open(root/"examples/tokyo-scene.jpg") as source:
-            Image.new("L",source.size,0).save(out/"blocked.png")
-        for mode in ("en","off"):
-            res=subprocess.run(base+["--city-signature",mode,"--sky",str(out/"blocked.png"),
-                               "--out",str(out/("blocked-"+mode))],cwd=root,check=True,capture_output=True)
-            if mode=="en":assert b"signature omitted" in res.stderr
-        with Image.open(out/"blocked-en"/"wallpaper-4k.png") as a, Image.open(out/"blocked-off"/"wallpaper-4k.png") as b:
-            assert np.array_equal(np.asarray(a),np.asarray(b))
-    print("OK: campus and city, full-size exports, protected Tokyo landmarks, optional signature and exact trim")
-
-
-if __name__ == "__main__":
-    main()
+    with tempfile.TemporaryDirectory() as t:
+        p=Path(t); scene=Image.new('L',(800,450),255);g=ImageDraw.Draw(scene)
+        g.polygon([(0,370),(119,190),(196,348),(269,322),(420,360),(640,314),(728,211),(800,330),(800,450),(0,450)],fill=48)
+        g.line([(120,110),(120,300)],fill=0,width=2)
+        scene.save(p/'scene.png');scene.point(lambda a:255 if a>200 else 0).save(p/'sky.png')
+        mark=Image.new('RGBA',(110,90));ImageDraw.Draw(mark).ellipse((14,3,96,85),fill='#1454ad');mark.save(p/'mark.png')
+        common=['--scene',p/'scene.png','--sky',p/'sky.png','--city-palette','duotone']
+        for mode,args in [('city',['--city-zh','上海','--city-en','Shanghai']),
+                          ('campus',['--identity',p/'mark.png','--school','北京大学','--school-en','Peking University','--abbr','PKU'])]:
+            baseline=render(p/(mode+'-plain'),common+args+['--signature','off'])
+            dst=p/mode; final=render(dst,common+args)
+            reg=np.any(final!=baseline,axis=2);y,x=np.where(reg)
+            assert len(x)>24000 and .46<(x.min()+x.max())/(2*3840)<.54 and .57<y.max()/2160<.669
+            delta=final.astype('i2')
+            for color in [(delta[:,:,0]-delta[:,:,2]>36),(delta[:,:,2]-delta[:,:,0]>33)]:
+                assert np.sum(color & reg)>1800,mode+' missing lettering'
+            protected=np.array(scene.resize((3840,2160),Image.Resampling.NEAREST))<200
+            assert not (reg&protected).any()
+            if mode=='campus':
+                blue=(baseline[:,:,2].astype('i2')-baseline[:,:,0]>94)
+                assert blue.sum()>16000 and np.array_equal(final[blue],baseline[blue])
+            with Image.open(dst/'wallpaper-trim.png') as tr:
+                yy,xx=np.where(final.min(2)<253)
+                assert np.array_equal(np.asarray(tr),final[yy.min():yy.max()+1,xx.min():xx.max()+1])
+            assert 'never replaced' in render(dst,common+args,False)
+        bad=p/'blocked';Image.new('L',(800,450),0).save(p/'mask.png')
+        err=render(bad,['--scene',p/'scene.png','--sky',p/'mask.png','--city-en','Kyoto','--city-zh','京都'],False)
+        assert 'No safe central lettering space' in err and not bad.exists()
+        err=render(p/'missing',common+['--city-en','Paris'],False)
+        assert 'Chinese name' in err and not (p/'missing').exists()
+    print('PASS: both scripts, both modes, exact crest, protected skyline, crop, overwrite and blocked export')
+if __name__=='__main__':main()
