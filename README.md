@@ -8,17 +8,19 @@
 
 把下面这段发给能读链接、能生图的 AI，只换城市和国家或地区即可。
 
-> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【城市、国家或地区】生成一张 16∶9 白底黑线壁纸。优先最典型的建筑和景点，让主景轮廓分开，适当留白。背景大字请用这座城市的完整英文名，淡灰色，藏在建筑后面。请直接出图，并在图外列出画中的地标和参考来源。
+> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【城市、国家或地区】生成一张 16∶9 白底黑线壁纸。选典型地标，在中央留白处加适度大小的中英文手写签名，避开建筑。背景大字请用这座城市的完整英文名，淡灰色，藏在建筑后面。请直接出图，并在图外列出画中的地标和参考来源。
 
 ![巴黎黑白线稿壁纸，PARIS 位于铁塔和圣母院后的天空中](examples/paris-preview.jpg)
 
 巴黎示例用了五处有辨识度的建筑，塞纳河连接两侧。其他城市可以选老街、海岸、桥梁或山体，数量随构图而定。[巴黎地标与来源](examples/paris.md) · [可直接复制的城市提示词](prompts/city.zh.txt)
 
-**精确排字**　先让 AI 画一张无字线稿。下载仓库后，在浏览器打开 [离线排版工具](tools/layout.html)，选择“城市”，载入线稿并输入完整英文城名即可下载。也可以在安装依赖后运行以下命令。城市模式不需要透明校徽。
+**精确排字**　先让 AI 画一张无字线稿。下载仓库后，在浏览器打开 [离线排版工具](tools/layout.html)，选择“城市”，载入线稿并输入完整英文名。可填写中文城名、切换签名语言和配色或上传有使用权的书法字体。也可以在安装依赖后运行以下命令。城市模式不需要透明校徽。
 
 ```sh
-python scripts/compose.py --scene examples/paris-scene.jpg --city-en "Paris" --out renders/paris
+python scripts/compose.py --scene examples/paris-scene.jpg --city-en "Paris" --city-zh "巴黎" --city-palette duotone --out renders/paris
 ```
+
+中央艺术字以画面中心为锚点，会按可用天空微调大小和位置。用 `--city-signature en|zh|both|off` 切换语言；只有英文名时默认仅排英文。提供墨黑、黛蓝、松绿、朱砂与双色方案。命令行默认使用随包的 [Allura 手写字体](assets/Allura-OFL.txt)，中文用本机行楷。缺字时可用 `--brush-font` 指向包含目标汉字的字体，如 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)。浏览器没有相应字体时也可在“自选本地字体”中载入。
 
 例如把 `--city-en` 的值换为 `"San Francisco"`，程序会保留两个词，按整体宽度缩放。线稿也要换成对应城市的实景创作。以下校园模式与原有调用方式相同。
 

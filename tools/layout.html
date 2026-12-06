@@ -2,6 +2,7 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>一城一校 · 壁纸排版</title>
 <style>
+@font-face{font-family:Allura;src:local("Allura"),url("../assets/Allura-Regular.ttf") format("truetype");font-display:swap}
 *{box-sizing:border-box}body{margin:0;background:#f2f4f4;color:#193332;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1460px;margin:auto;padding:24px clamp(12px,3vw,50px)}header{margin-bottom:20px}h1{font-size:30px;margin:0}header p{margin:5px 0;color:#486360}.layout{display:grid;grid-template-columns:minmax(245px,320px) 1fr;gap:20px}section,aside{background:white;border:1px solid #d6e1de;border-radius:12px;padding:18px;min-width:0}label{display:block;font-weight:650;margin:3px 0 14px}input{width:100%;font:inherit;display:block;margin-top:4px}input[type=text]{padding:8px;border:1px solid #bccdca;border-radius:5px}input[type=range]{accent-color:#17605a}small{color:#55706c;font-weight:400}button{background:#195a55;color:white;padding:10px 14px;border:0;border-radius:6px;margin:8px 5px 0 0;font:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:default}button+button{background:#edf4f2;color:#174941}canvas{display:block;width:100%;height:auto;border:1px solid #dce3e1}#msg{color:#385652;margin-top:12px;min-height:2em}.empty{margin:0 0 10px;color:#627775}.hide{display:none}input[type=file]{font-size:13px}output{float:right;font-weight:500}@media(max-width:800px){.layout{grid-template-columns:1fr}}
 </style><main><header><h1>一城一校</h1><p>城市与校园线稿壁纸排版工具。将完整英文城名或校园标识排入已有线稿。所选图片只在当前浏览器中处理。</p></header>
 <div class="layout"><aside>
@@ -10,6 +11,10 @@
 <label class="school">校徽与中英文校名<input id="brand" type="file" accept="image/png"><small>选择四周透明、已裁去多余空白的官方组合 PNG。</small></label>
 <label class="school">校园英文缩写<input id="abbr" type="text" maxlength="24" placeholder="输入新学校的缩写，可留空" autocomplete="off"></label>
 <label id="cityLabel" class="hide">城市的完整英文名<input id="cityEn" type="text" placeholder="例如 Paris 或 San Francisco" autocomplete="off"><small>请按可靠来源填写，保留空格、连字符和变音符号。</small></label>
+<div id="cityArt" class="hide"><label>中央艺术字　<select id="sigMode"><option value="both">中英签名</option><option value="en">仅英文手写</option><option value="zh">仅中文毛笔</option><option value="off">关闭</option></select></label>
+<label>中文城名<input id="cityZh" type="text" placeholder="例如 巴黎；留空时默认只写英文"></label>
+<label>签名配色　<select id="sigInk"><option value="ink">墨黑</option><option value="indigo">黛蓝</option><option value="jade">松绿</option><option value="vermilion">朱砂</option><option value="duotone">黛蓝与朱砂</option></select></label>
+<details><summary>自选本地字体</summary><label>英文手写字体<input id="scriptFile" type="file" accept=".ttf,.otf,.woff,.woff2"><small>可选仓库内 assets/Allura-Regular.ttf。</small></label><label>中文书法字体<input id="brushFile" type="file" accept=".ttf,.otf,.woff,.woff2"><small>若系统缺少中文书法字体，请选含所需汉字且可合法使用的字体。</small></label></details></div>
 <label>天空蒙版（可选）<input id="sky" type="file" accept="image/png"><small>与线稿同尺寸，白色显示背景字，黑色保护建筑及树冠。未选择时自动估计。</small></label>
 <label>背景字深浅<output id="io"></output><input id="ink" type="range" min="0" max="35" value="15"></label>
 <label>背景字顶部位置<output id="yo"></output><input id="ay" type="range" min="2" max="45" value="17"></label>
@@ -19,7 +24,7 @@
 <canvas id="preview" width="1280" height="720" aria-label="壁纸预览"></canvas>
 <button id="full" disabled>下载 4K PNG</button><button id="trim" disabled>下载去白边 PNG</button><p id="msg" role="status"></p>
 </section></div></main>
-<script>
+<script src="signature.js"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), S={scene:null,brand:null,sky:null}, version={scene:0,brand:0,sky:0};
 const labels={ink:'io',ay:'yo',by:'zo',bw:'wo'};
@@ -50,12 +55,15 @@ function render(w,h,trim){
  const f=fog(w,h),im=g.getImageData(0,0,w,h),p=im.data,horizon=new Int32Array(w).fill(h);
  for(let i=0,j=0;i<p.length;i+=4,j++){const l=Math.round(.2126*p[i]+.7152*p[i+1]+.0722*p[i+2]);const v=Math.max(0,Math.min(255,Math.round((l-4)*255/241)));p[i]=p[i+1]=p[i+2]=v;
   if(v<182&&horizon[j%w]===h)horizon[j%w]=Math.floor(j/w)}
- if(f&&S.sky){const mg=ctx(canvas(w,h));mg.fillStyle='white';mg.fillRect(0,0,w,h);fit(mg,S.sky,0,0,w,h);const mp=mg.getImageData(0,0,w,h).data;
+ let mp=null;
+ if((f||isCity())&&S.sky){const mg=ctx(canvas(w,h));mg.fillStyle='white';mg.fillRect(0,0,w,h);fit(mg,S.sky,0,0,w,h);mp=mg.getImageData(0,0,w,h).data;
+ if(f)
   for(let i=0;i<p.length;i+=4){if(p[i]<246||!f[i+3])continue;const v=Math.max(0,p[i]-Math.round(f[i+3]*mp[i]/255));p[i]=p[i+1]=p[i+2]=v}
  }else if(f){let left=0,right=w-1;while(left<w&&horizon[left]>h*.88)left++;while(right>=0&&horizon[right]>h*.88)right--;
   if(left<=right){for(let x=0;x<left;x++)horizon[x]=Math.min(horizon[x],horizon[left]+.33*(left-x));for(let x=right+1;x<w;x++)horizon[x]=Math.min(horizon[x],horizon[right]+.33*(x-right))}
   for(let x=0;x<w;x++)for(let y=0;y<horizon[x]-1;y++){const i=(y*w+x)*4;if(p[i]<246||!f[i+3])continue;const v=Math.max(0,p[i]-f[i+3]);p[i]=p[i+1]=p[i+2]=v}}
  g.putImageData(im,0,0);
+ if(isCity())citySignature(g,w,h,horizon,mp);
  if(!isCity()&&S.brand){const s=Math.min(w*get('bw')/S.brand.width,h*.34/S.brand.height),dw=S.brand.width*s,dh=S.brand.height*s;g.drawImage(S.brand,(w-dw)/2,h*get('by'),dw,dh)}
  if(!trim)return c;
  const q=g.getImageData(0,0,w,h).data;let l=w,r=-1,t=h,b=-1;
@@ -64,6 +72,7 @@ function render(w,h,trim){
  const out=canvas(r-l+1,b-t+1);ctx(out).drawImage(c,l,t,out.width,out.height,0,0,out.width,out.height);return out
 }
 let tick=0,busy=false;
+for(const [id,family] of [['scriptFile','UserScript'],['brushFile','UserBrush']])$(id).onchange=async()=>{try{await customFont($(id).files[0],family)}catch(e){msg('字体载入失败。'+e.message)}};
 function buttons(){for(const id of ['full','trim'])$(id).disabled=busy||!ready()}
 function preview(){Object.entries(labels).forEach(([k,v])=>$(v).value=$(k).value+'%');cancelAnimationFrame(tick);tick=requestAnimationFrame(()=>{
  try{const c=render(1280,720,false);ctx($('preview')).drawImage(c,0,0);buttons()}catch(e){msg('预览失败。'+e.message)}})}
@@ -78,11 +87,12 @@ for(const id of ['scene','brand','sky'])$(id).onchange=async ev=>{
    for(let i=3;i<p.length;i+=4){if(p[i]<245)empty=true;if(p[i]>128)visible=true}if(!empty||!visible)throw Error('请选择背景透明且包含实际图形的标识 PNG。')}
   S[id]=img;msg(ready()?'请核对文字和地标，再下载。':isCity()?'请添加线稿并填入完整英文城名。':'可继续添加另一份素材。')
  }catch(e){if(n===version[id])msg('无法使用图片。'+e.message)}finally{URL.revokeObjectURL(url);preview()}};
-$('mode').onchange=()=>{const city=isCity();document.querySelectorAll('.school').forEach(el=>el.classList.toggle('hide',city));$('cityLabel').classList.toggle('hide',!city);$('ink').value=city?17:15;$('ay').value=city?14:17;$('hint').textContent=city?'选择城市线稿，填入完整英文城名，再核对建筑轮廓和文字。':'先选择校园线稿，再核对中央标识和建筑的间距。';msg('');buttons();preview()};
-for(const id of ['abbr','cityEn','ink','ay','by','bw'])$(id).oninput=()=>{buttons();preview()};
+$('mode').onchange=()=>{const city=isCity();$('cityArt').classList.toggle('hide',!city);document.querySelectorAll('.school').forEach(el=>el.classList.toggle('hide',city));$('cityLabel').classList.toggle('hide',!city);$('ink').value=city?12:15;$('ay').value=city?14:17;$('hint').textContent=city?'选择城市线稿，填入完整英文城名，再核对建筑轮廓和文字。':'先选择校园线稿，再核对中央标识和建筑的间距。';msg('');buttons();preview()};
+for(const id of ['abbr','cityEn','cityZh','sigMode','sigInk','ink','ay','by','bw'])$(id).oninput=()=>{buttons();preview()};
 for(const id of ['full','trim'])$(id).onclick=async()=>{if(busy||!ready())return;busy=true;buttons();msg('正在导出…');
  try{await new Promise(r=>setTimeout(r,25));const c=render(3840,2160,id==='trim');const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('浏览器没有生成 PNG');
  const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=(isCity()?'城市壁纸-':'校园壁纸-')+(id==='trim'?'去白边-':'')+c.width+'x'+c.height+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);msg('已生成 '+c.width+' × '+c.height+' PNG。')
  }catch(e){msg('导出失败。'+e.message)}finally{busy=false;buttons()}};
+document.fonts.ready.then(()=>preview());
 preview();
 </script></html>

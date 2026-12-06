@@ -1,6 +1,7 @@
 """Compose a campus or city linework wallpaper locally."""
 import argparse
 import unicodedata
+import city_lettering
 from pathlib import Path
 
 import numpy as np
@@ -144,7 +145,7 @@ def run(a):
     if a.abbr_top is None:
         a.abbr_top = .135 if city else .168
     if a.strength is None:
-        a.strength = .17 if city else .153
+        a.strength = (.17 if a.city_signature=="off" else .115) if city else .153
     if not (.1<=a.brand_width<=.55 and 0<=a.brand_y<=.82 and .06<=a.crest_height<=.35
             and .2<=a.abbr_width<=.97 and 0<=a.abbr_top<=.65 and 0<=a.strength<=.60):
         raise ValueError("Layout parameter is outside the supported range")
@@ -161,6 +162,8 @@ def run(a):
         raise ValueError("No substantial dark line artwork found")
     sky=sky_mask(scene,a.sky,raw.size)
     out=background(scene,sky,a)
+    if city:
+        city_lettering.apply(out,sky,a)
     if a.identity:
         place(out,verified_mark(a.identity),(W*a.brand_width,H*.32),H*a.brand_y,sky)
     elif a.crest:
@@ -189,6 +192,11 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--scene",required=True,help="16:9 unlettered black line panorama on white")
     ap.add_argument("--city-en",help="City mode: full verified English city name, e.g. 'New York City'. No crest required.")
+    ap.add_argument("--city-zh",help="Verified Chinese city name for the central brush lettering.")
+    ap.add_argument("--city-signature",choices=["both","en","zh","off"],default="both",help="Central signature. Without Chinese input the default uses English only.")
+    ap.add_argument("--city-palette",choices=city_lettering.PALETTES,default="ink")
+    ap.add_argument("--script-font",help="Optional handwriting TTF/OTF in place of the bundled Allura.")
+    ap.add_argument("--brush-font",help="Optional Chinese calligraphy TTF/OTF/TTC with complete glyphs.")
     ap.add_argument("--identity",help="Transparent official crest + bilingual name PNG, original layout")
     ap.add_argument("--crest",help="Transparent crest PNG when separate placement is permitted")
     ap.add_argument("--names",help="Transparent bilingual name block PNG paired with --crest")
@@ -203,7 +211,7 @@ def main():
     ap.add_argument("--crest-height",type=float,default=.147,help="Separate crest height cap")
     ap.add_argument("--abbr-width",type=float,default=.888,help="Maximum abbreviation width fraction")
     ap.add_argument("--abbr-top",type=float,help="Backdrop text top as a fraction of height (city .135, campus .168)")
-    ap.add_argument("--strength",type=float,help="Maximum distant ink opacity (city .17, campus .153)")
+    ap.add_argument("--strength",type=float,help="Maximum distant ink opacity (city with signature .115, campus .153)")
     try:
         run(ap.parse_args())
     except (ValueError,OSError) as e:
