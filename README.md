@@ -8,11 +8,15 @@
 
 把下面这段发给能读链接、能生图的 AI，只换城市和国家或地区即可。
 
-> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【城市、国家或地区】生成一张 16∶9 白底黑线壁纸。选典型地标，用足九宫格中央一格，靠下排中英文手写签名，避开建筑。背景大字请用这座城市的完整英文名，淡灰色，藏在建筑后面。请直接出图，并在图外列出画中的地标和参考来源。
+> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【城市、国家或地区】生成 16∶9 白底黑线壁纸。我想保留【可填最想看到的景点】。先核实当地有代表性的或热门的景点，画好完整天际线，再把中英文手写城名放到中央靠下的自然空隙。地标多时移动或缩小题字。用淡灰色完整英文城名做景深背景。请直接出图，在图外列出入画地标与来源。
 
 ![巴黎黑白线稿壁纸，PARIS 位于铁塔和圣母院后的天空中](examples/paris-preview.jpg)
 
 巴黎示例用了五处有辨识度的建筑，塞纳河连接两侧。其他城市可以选老街、海岸、桥梁或山体，数量随构图而定。[巴黎地标与来源](examples/paris.md) · [可直接复制的城市提示词](prompts/city.zh.txt)
+
+![东京塔和晴空塔之间可以辨认富士山，前景保留雷门、东京站和彩虹桥](examples/tokyo-preview.jpg)
+
+[东京与京都选景示例](examples/tokyo-kyoto.md)展示如何区分市内地标和市外远景，以及怎样在不改动建筑的前提下调整题字。
 
 **精确排字**　先让 AI 画一张无字线稿。下载仓库后，在浏览器打开 [离线排版工具](tools/layout.html)，选择“城市”，载入线稿并输入完整英文名。可填写中文城名、切换签名语言和配色或上传有使用权的书法字体。也可以在安装依赖后运行以下命令。城市模式不需要透明校徽。
 
@@ -20,7 +24,7 @@
 python scripts/compose.py --scene examples/paris-scene.jpg --city-en "Paris" --city-zh "巴黎" --city-palette duotone --out renders/paris
 ```
 
-中央艺术字在九宫格正中一格内横向居中，笔画下沿约在画高 66%，整组宽或高可接近正中格的边界。请在生图时留出这个完整窗口；如果有地标挡住，先调整底图。用 `--city-signature en|zh|both|off` 切换语言；只有英文名时默认仅排英文。提供墨黑、黛蓝、松绿、朱砂与双色方案。命令行默认使用随包的 [Allura 手写字体](assets/Allura-OFL.txt)，中文用本机行楷。缺字时可用 `--brush-font` 指向包含目标汉字的字体，如 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)。浏览器没有相应字体时也可在“自选本地字体”中载入。
+以九宫格中央靠下为题字首选位置。有空间时可接近一格大，背景较满时让字适当移位或缩小。离线网页与命令行均保护原线稿，找不到安全位置会提示已省略前景签名。可用 `--city-signature en|zh|both|off` 选语言或关闭签名。工具附 [Allura 手写字体](assets/Allura-OFL.txt)，中文使用本机行楷。缺字时可用 `--brush-font` 指定包含目标汉字且有权使用的字体，例如 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)。网页也可载入本地字体。
 
 例如把 `--city-en` 的值换为 `"San Francisco"`，程序会保留两个词，按整体宽度缩放。线稿也要换成对应城市的实景创作。以下校园模式与原有调用方式相同。
 

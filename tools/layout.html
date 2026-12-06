@@ -63,19 +63,19 @@ function render(w,h,trim){
   if(left<=right){for(let x=0;x<left;x++)horizon[x]=Math.min(horizon[x],horizon[left]+.33*(left-x));for(let x=right+1;x<w;x++)horizon[x]=Math.min(horizon[x],horizon[right]+.33*(x-right))}
   for(let x=0;x<w;x++)for(let y=0;y<horizon[x]-1;y++){const i=(y*w+x)*4;if(p[i]<246||!f[i+3])continue;const v=Math.max(0,p[i]-f[i+3]);p[i]=p[i+1]=p[i+2]=v}}
  g.putImageData(im,0,0);
- if(isCity())citySignature(g,w,h,horizon,mp);
+ if(isCity())c.signatureSkipped=citySignature(g,w,h,horizon,mp)===false;
  if(!isCity()&&S.brand){const s=Math.min(w*get('bw')/S.brand.width,h*.34/S.brand.height),dw=S.brand.width*s,dh=S.brand.height*s;g.drawImage(S.brand,(w-dw)/2,h*get('by'),dw,dh)}
  if(!trim)return c;
  const q=g.getImageData(0,0,w,h).data;let l=w,r=-1,t=h,b=-1;
  for(let y=0;y<h;y++)for(let x=0,i=y*w*4;x<w;x++,i+=4)if(Math.min(q[i],q[i+1],q[i+2])<253){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y}
  if(r<l)throw Error('没有找到可以裁切的图像内容。');
- const out=canvas(r-l+1,b-t+1);ctx(out).drawImage(c,l,t,out.width,out.height,0,0,out.width,out.height);return out
+ const out=canvas(r-l+1,b-t+1);out.signatureSkipped=c.signatureSkipped;ctx(out).drawImage(c,l,t,out.width,out.height,0,0,out.width,out.height);return out
 }
 let tick=0,busy=false;
 for(const [id,family] of [['scriptFile','UserScript'],['brushFile','UserBrush']])$(id).onchange=async()=>{try{await customFont($(id).files[0],family)}catch(e){msg('字体载入失败。'+e.message)}};
 function buttons(){for(const id of ['full','trim'])$(id).disabled=busy||!ready()}
 function preview(){Object.entries(labels).forEach(([k,v])=>$(v).value=$(k).value+'%');cancelAnimationFrame(tick);tick=requestAnimationFrame(()=>{
- try{const c=render(1280,720,false);ctx($('preview')).drawImage(c,0,0);buttons()}catch(e){msg('预览失败。'+e.message)}})}
+ try{const c=render(1280,720,false);ctx($('preview')).drawImage(c,0,0);if(c.signatureSkipped)msg('安全空间不足，已省略前景签名，保留完整地标。');else if($('msg').textContent.includes('安全空间不足'))msg('');buttons()}catch(e){msg('预览失败。'+e.message)}})}
 for(const id of ['scene','brand','sky'])$(id).onchange=async ev=>{
  if(id==='scene'){version.sky++;S.sky=null;$('sky').value=''}
  const n=++version[id],file=ev.target.files[0];S[id]=null;buttons();preview();if(!file)return;
@@ -91,7 +91,7 @@ $('mode').onchange=()=>{const city=isCity();$('cityArt').classList.toggle('hide'
 for(const id of ['abbr','cityEn','cityZh','sigMode','sigInk','ink','ay','by','bw'])$(id).oninput=()=>{buttons();preview()};
 for(const id of ['full','trim'])$(id).onclick=async()=>{if(busy||!ready())return;busy=true;buttons();msg('正在导出…');
  try{await new Promise(r=>setTimeout(r,25));const c=render(3840,2160,id==='trim');const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('浏览器没有生成 PNG');
- const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=(isCity()?'城市壁纸-':'校园壁纸-')+(id==='trim'?'去白边-':'')+c.width+'x'+c.height+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);msg('已生成 '+c.width+' × '+c.height+' PNG。')
+ const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=(isCity()?'城市壁纸-':'校园壁纸-')+(id==='trim'?'去白边-':'')+c.width+'x'+c.height+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);msg('已生成 '+c.width+' × '+c.height+' PNG。'+(c.signatureSkipped?'安全空间不足，已省略前景签名，保留完整地标。':''))
  }catch(e){msg('导出失败。'+e.message)}finally{busy=false;buttons()}};
 document.fonts.ready.then(()=>preview());
 preview();

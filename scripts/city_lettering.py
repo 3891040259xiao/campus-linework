@@ -1,6 +1,7 @@
 """Typeset the city signature at final pixel size and keep landmark silhouettes clear."""
 from pathlib import Path
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageFont, ImageDraw
 
@@ -45,20 +46,33 @@ def apply(out,sky,a):
     signature=Image.new("RGBA",(W,H)); y=0
     for im in lines:
         signature.alpha_composite(im,((W-im.width)//2,y)); y+=im.height+gap
-    safe=np.array(Image.fromarray(sky).resize((320,180),Image.Resampling.BILINEAR))
-    for size in (1,.96,.91):
+    # Minimum pooling keeps even a single protected antenna or cable pixel.
+    gh,gw=min(180,h),min(320,w)
+    safe=np.minimum.reduceat(np.minimum.reduceat(sky,np.arange(gh)*h//gh,axis=0),
+                             np.arange(gw)*w//gw,axis=1)
+    # Try the user's preferred centre first. Only the lettering moves or scales.
+    attempts=[
+        (1,(.660,.650,.640,.628),(.5,)),(.96,(.660,.650,.640,.628),(.5,)),
+        (.91,(.660,.650,.640,.628),(.5,)),
+    ]
+    for size in (.84,.73,.62,.51,.42):
+        attempts.append((size,(.66,.625,.59,.55,.51,.47,.43,.39),(.5,.47,.53,.43,.57)))
+    for size in (.62,.51,.42):
+        attempts.append((size,(.36,.33,.30),(.5,.47,.53,.43,.57)))
+    for size,bottoms,centres in attempts:
         im=signature.resize((max(1,round(W*size)),max(1,round(H*size))),Image.Resampling.LANCZOS)
         best=None
-        for bottom in (.660,.650,.640,.628):
+        for bottom in bottoms:
             cy=bottom-im.height/(2*h)
-            for cx in (.5,):
+            for cx in centres:
                 x,y=round(w*cx-im.width/2),round(h*cy-im.height/2)
-                x1,y1=int(x/w*320)-1,int(y/h*180)-1
-                x2,y2=int((x+im.width)/w*320)+2,int((y+im.height)/h*180)+2
-                if not (0<=x1<x2<=320 and 0<=y1<y2<=180): continue
-                if safe[y1:y2,x1:x2].min()<200: continue
-                score=abs(bottom-.660)
+                x1,y1=int(x/w*gw)-1,int(y/h*gh)-1
+                x2,y2=int((x+im.width)/w*gw)+2,int((y+im.height)/h*gh)+2
+                if not (0<=x1<x2<=gw and 0<=y1<y2<=gh): continue
+                if safe[y1:y2,x1:x2].min()<225: continue
+                score=abs(bottom-.660)+1.65*abs(cx-.5)
                 if best is None or score<best[0]:best=(score,x,y)
         if best is not None:
             out.paste(im,best[1:],im.getchannel("A"));return
-    raise ValueError("No clear sky for city signature. Adjust the scene/sky mask or use --city-signature off.")
+    print("City signature omitted: no safe space. The original landmarks were preserved.",file=sys.stderr)
+    return False

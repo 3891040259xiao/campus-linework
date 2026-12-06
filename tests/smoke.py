@@ -60,7 +60,28 @@ def main():
             pix=np.asarray(im).astype("int16"); ys,xs=np.where(pix.max(2)-pix.min(2)>28)
             assert abs((xs.min()+xs.max())/2/3840-.5)<.015
             assert .62 < ys.max()/2160 < .67 and .27 < (xs.max()-xs.min())/3840 < .3334
-    print("OK: campus and city, 4K, exact trim, margins, protected skyline and overwrite guard")
+        # A city with a real skyline must keep both towers, Fuji and the foreground intact.
+        base = [sys.executable,"scripts/compose.py","--scene","examples/tokyo-scene.jpg",
+                "--city-en","Tokyo","--city-palette","indigo","--strength",".115"]
+        for mode in ("en","off"):
+            subprocess.run(base+["--city-signature",mode,"--out",str(out/mode)],cwd=root,check=True)
+        with Image.open(out/"en"/"wallpaper-4k.png") as ink, Image.open(out/"off"/"wallpaper-4k.png") as plain:
+            changed=np.any(np.asarray(ink)!=np.asarray(plain),axis=2)
+            assert changed.sum()>1000
+            assert not changed[:, :int(.20*3840)].any()  # Tokyo Tower and gate
+            assert not changed[int(.49*2160):int(.63*2160),int(.20*3840):int(.39*3840)].any()  # Fuji
+            assert not changed[:, int(.72*3840):].any()  # Skytree and bridge
+            assert not changed[int(.52*2160):].any()  # skyline, station, gate, waterfront
+        # Even if the whole canvas is protected, no signature may erase or overprint it.
+        with Image.open(root/"examples/tokyo-scene.jpg") as source:
+            Image.new("L",source.size,0).save(out/"blocked.png")
+        for mode in ("en","off"):
+            res=subprocess.run(base+["--city-signature",mode,"--sky",str(out/"blocked.png"),
+                               "--out",str(out/("blocked-"+mode))],cwd=root,check=True,capture_output=True)
+            if mode=="en":assert b"signature omitted" in res.stderr
+        with Image.open(out/"blocked-en"/"wallpaper-4k.png") as a, Image.open(out/"blocked-off"/"wallpaper-4k.png") as b:
+            assert np.array_equal(np.asarray(a),np.asarray(b))
+    print("OK: campus and city, full-size exports, protected Tokyo landmarks, optional signature and exact trim")
 
 
 if __name__ == "__main__":

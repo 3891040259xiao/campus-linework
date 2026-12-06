@@ -14,23 +14,29 @@ function citySignature(g,w,h,horizon,sky){
  if(zh&&(mode==='both'||mode==='zh'))add(zh,'"UserBrush","STXingkai","华文行楷","Kaiti SC","KaiTi","STKaiti",serif',.316,mode==='both'?.102:.275,colors[1]);
  if(mode==='en'||mode==='both')add(en,'"UserScript","Allura","Freestyle Script","Segoe Script","Snell Roundhand",cursive',.318,rows.length?.187:.278,colors[0]);
  const gap=h*.007,W=Math.max(...rows.map(r=>r.w)),H=rows.reduce((v,r)=>v+r.h,0)+gap*(rows.length-1);
- for(const s of [1,.96,.91]){
+ // Mark any tile containing a protected pixel, including thin spires or cables.
+ const step=8,cols=Math.ceil(w/step),blocked=sky?new Uint8Array(cols*Math.ceil(h/step)):null;
+ if(sky)for(let y=0;y<h;y++){const row=Math.floor(y/step)*cols;
+  for(let x=0;x<w;x++)if(sky[(y*w+x)*4]<225)blocked[row+Math.floor(x/step)]=1}
+ const attempts=[1,.96,.91].map(s=>[s,[.660,.650,.640,.628],[.5]]);
+ for(const s of [.84,.73,.62,.51,.42])attempts.push([s,[.66,.625,.59,.55,.51,.47,.43,.39],[.5,.47,.53,.43,.57]]);
+ for(const s of [.62,.51,.42])attempts.push([s,[.36,.33,.30],[.5,.47,.53,.43,.57]]);
+ for(const [s,bottoms,centres] of attempts){
   let best=null;
-  for(const bottom of [.660,.650,.640,.628])for(const cx of [.5]){
+  for(const bottom of bottoms)for(const cx of centres){
    const cy=bottom-H*s/(2*h);
    const x=cx*w-W*s/2,y=cy*h-H*s/2,bot=Math.ceil(y+H*s+2),L=Math.floor(x-2),R=Math.ceil(x+W*s+2);
    if(L<0||R>=w||bot>=h||y<2)continue;
    let ok=true;
-   for(let xx=L;xx<=R&&ok;xx+=Math.max(1,Math.floor(w/640))){
-    if(!sky){if(horizon[xx]<bot)ok=false}
-    else{for(let yy=Math.floor(y-2);yy<=bot;yy+=Math.max(1,Math.floor(h/360)))if(sky[(yy*w+xx)*4]<225){ok=false;break}}
-   }
-   const score=Math.abs(bottom-.660);if(ok&&(!best||score<best.score))best={cx,y,score};
+   if(!sky){for(let xx=L;xx<=R&&ok;xx++)if(horizon[xx]<=bot)ok=false}
+   else for(let yy=Math.floor((y-2)/step);yy<=Math.floor(bot/step)&&ok;yy++)
+    for(let xx=Math.floor(L/step);xx<=Math.floor(R/step);xx++)if(blocked[yy*cols+xx]){ok=false;break}
+   const score=Math.abs(bottom-.660)+1.65*Math.abs(cx-.5);if(ok&&(!best||score<best.score))best={cx,y,score};
   }
   if(best){let y=best.y;for(const row of rows){g.font=(row.px*s)+'px '+row.face;g.fillStyle=row.ink;
     g.fillText(row.t,best.cx*w-row.w*s/2+row.l*s,y+row.a*s);y+=(row.h+gap)*s}return}
  }
- throw Error('中央没有足够留白。请更换线稿、调整天空蒙版或关闭中央艺术字。');
+ return false;
 }
 async function customFont(file, family){
  if(!file)return;
