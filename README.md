@@ -8,7 +8,7 @@
 
 把下面这段发给能读链接、能生图的 AI，只换城市和国家或地区即可。
 
-> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【城市、国家或地区】生成一张 16∶9 白底黑线壁纸。选典型地标，在中央留白处加适度大小的中英文手写签名，避开建筑。背景大字请用这座城市的完整英文名，淡灰色，藏在建筑后面。请直接出图，并在图外列出画中的地标和参考来源。
+> 请读取 https://api.github.com/repositories/1486060579/contents/SKILL.md?ref=main 里的技能正文（如看到文件信息，请打开 download_url），为【城市、国家或地区】生成一张 16∶9 白底黑线壁纸。选典型地标，用足九宫格中央一格，靠下排中英文手写签名，避开建筑。背景大字请用这座城市的完整英文名，淡灰色，藏在建筑后面。请直接出图，并在图外列出画中的地标和参考来源。
 
 ![巴黎黑白线稿壁纸，PARIS 位于铁塔和圣母院后的天空中](examples/paris-preview.jpg)
 
@@ -20,7 +20,7 @@
 python scripts/compose.py --scene examples/paris-scene.jpg --city-en "Paris" --city-zh "巴黎" --city-palette duotone --out renders/paris
 ```
 
-中央艺术字以画面中心为锚点，会按可用天空微调大小和位置。用 `--city-signature en|zh|both|off` 切换语言；只有英文名时默认仅排英文。提供墨黑、黛蓝、松绿、朱砂与双色方案。命令行默认使用随包的 [Allura 手写字体](assets/Allura-OFL.txt)，中文用本机行楷。缺字时可用 `--brush-font` 指向包含目标汉字的字体，如 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)。浏览器没有相应字体时也可在“自选本地字体”中载入。
+中央艺术字在九宫格正中一格内横向居中，笔画下沿约在画高 66%，整组宽或高可接近正中格的边界。请在生图时留出这个完整窗口；如果有地标挡住，先调整底图。用 `--city-signature en|zh|both|off` 切换语言；只有英文名时默认仅排英文。提供墨黑、黛蓝、松绿、朱砂与双色方案。命令行默认使用随包的 [Allura 手写字体](assets/Allura-OFL.txt)，中文用本机行楷。缺字时可用 `--brush-font` 指向包含目标汉字的字体，如 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)。浏览器没有相应字体时也可在“自选本地字体”中载入。
 
 例如把 `--city-en` 的值换为 `"San Francisco"`，程序会保留两个词，按整体宽度缩放。线稿也要换成对应城市的实景创作。以下校园模式与原有调用方式相同。
 

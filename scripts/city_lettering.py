@@ -37,26 +37,27 @@ def apply(out,sky,a):
     en,cn=PALETTES[a.city_palette]; w,h=out.size
     lines=[]
     if zh and mode in ("both","zh"):
-        lines.append(glyphs(zh,lettering_font(zh,a.brush_font,True),cn,w*.235,h*(.067 if mode=="both" else .105)))
+        lines.append(glyphs(zh,lettering_font(zh,a.brush_font,True),cn,w*.316,h*(.102 if mode=="both" else .275)))
     if mode in ("both","en"):
         t=a.city_en.strip()
-        lines.append(glyphs(t,lettering_font(t,a.script_font,False),en,w*.27,h*(.088 if lines else .117)))
-    gap=round(h*.009); W=max(i.width for i in lines); H=sum(i.height for i in lines)+gap*(len(lines)-1)
+        lines.append(glyphs(t,lettering_font(t,a.script_font,False),en,w*.318,h*(.187 if lines else .278)))
+    gap=round(h*.007); W=max(i.width for i in lines); H=sum(i.height for i in lines)+gap*(len(lines)-1)
     signature=Image.new("RGBA",(W,H)); y=0
     for im in lines:
         signature.alpha_composite(im,((W-im.width)//2,y)); y+=im.height+gap
     safe=np.array(Image.fromarray(sky).resize((320,180),Image.Resampling.BILINEAR))
-    for size in (1,.88,.74,.60):
+    for size in (1,.96,.91):
         im=signature.resize((max(1,round(W*size)),max(1,round(H*size))),Image.Resampling.LANCZOS)
         best=None
-        for cy in (.435,.405,.465,.375,.495,.345,.525,.31,.28,.24,.20,.16):
-            for cx in (.5,.475,.525,.45,.55):
+        for bottom in (.660,.650,.640,.628):
+            cy=bottom-im.height/(2*h)
+            for cx in (.5,):
                 x,y=round(w*cx-im.width/2),round(h*cy-im.height/2)
                 x1,y1=int(x/w*320)-1,int(y/h*180)-1
                 x2,y2=int((x+im.width)/w*320)+2,int((y+im.height)/h*180)+2
                 if not (0<=x1<x2<=320 and 0<=y1<y2<=180): continue
                 if safe[y1:y2,x1:x2].min()<200: continue
-                score=abs(cy-.465)+1.8*abs(cx-.5)
+                score=abs(bottom-.660)
                 if best is None or score<best[0]:best=(score,x,y)
         if best is not None:
             out.paste(im,best[1:],im.getchannel("A"));return

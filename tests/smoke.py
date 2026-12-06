@@ -41,7 +41,7 @@ def main():
         sky[80:,400:470] = 0
         Image.fromarray(sky).save(out / "sky.png")
         city = [sys.executable, "scripts/compose.py", "--scene", str(out/"city-scene.png"),
-                "--sky", str(out/"sky.png"), "--city-en", "San Cristóbal de las Casas",
+                "--sky", str(out/"sky.png"), "--city-en", "San Cristóbal de las Casas", "--city-signature","off",
                 "--out", str(out/"city")]
         subprocess.run(city, cwd=root, check=True)
         with Image.open(out/"city"/"wallpaper-4k.png") as im:
@@ -53,6 +53,13 @@ def main():
             assert gray[430:730,1950:2040].min() == 255
         before = subprocess.run(city + ["--abbr", "SCLC"], cwd=root, capture_output=True)
         assert before.returncode != 0 and b"full English name" in before.stderr
+        art=out/"signature"
+        subprocess.run([sys.executable,"scripts/compose.py","--scene","examples/paris-scene.jpg",
+                        "--city-en","Paris","--city-palette","indigo","--out",str(art)],cwd=root,check=True)
+        with Image.open(art/"wallpaper-4k.png") as im:
+            pix=np.asarray(im).astype("int16"); ys,xs=np.where(pix.max(2)-pix.min(2)>28)
+            assert abs((xs.min()+xs.max())/2/3840-.5)<.015
+            assert .62 < ys.max()/2160 < .67 and .27 < (xs.max()-xs.min())/3840 < .3334
     print("OK: campus and city, 4K, exact trim, margins, protected skyline and overwrite guard")
 
 
